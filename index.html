@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GL Wear Studio Preview</title>
+  <style>
+    :root {
+      --bg: #f2ebe2;
+      --surface: rgba(255, 250, 245, 0.82);
+      --surface-strong: #fff8f2;
+      --ink: #161212;
+      --muted: #72655d;
+      --line: rgba(110, 86, 72, 0.14);
+      --accent: #c65d3d;
+      --accent-dark: #7c2f19;
+      --chip: rgba(236, 226, 217, 0.92);
+      --shadow: 0 30px 80px rgba(30, 18, 12, 0.12);
+      --radius-xl: 34px;
+    }
+    body.theme-dark {
+      --bg: #14181c;
+      --surface: rgba(33, 38, 43, 0.82);
+      --surface-strong: rgba(38, 44, 50, 0.98);
+      --ink: #f5efe9;
+      --muted: #b7aaa1;
+      --line: rgba(255, 255, 255, 0.09);
+      --accent: #df7c58;
+      --accent-dark: #9b4529;
+      --chip: rgba(55, 61, 68, 0.96);
+      --shadow: 0 30px 80px rgba(0, 0, 0, 0.32);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overscroll-behavior-y: none; }
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, #f8f1e9 0%, var(--bg) 55%, #eee5db 100%);
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+    body.theme-dark { background: linear-gradient(180deg, #171b20 0%, #13171b 55%, #0f1317 100%); }
+    button, input, select { font: inherit; }
+    .background-orb { position: fixed; z-index: 0; border-radius: 50%; filter: blur(18px); opacity: 0.55; pointer-events: none; }
+    .orb-one { width: 340px; height: 340px; top: -80px; right: -50px; background: radial-gradient(circle, rgba(198, 93, 61, 0.28) 0%, rgba(198, 93, 61, 0) 70%); animation: floatOrb 8s ease-in-out infinite; }
+    .orb-two { width: 260px; height: 260px; left: -70px; bottom: 8%; background: radial-gradient(circle, rgba(91, 61, 49, 0.14) 0%, rgba(91, 61, 49, 0) 72%); animation: floatOrb 10s ease-in-out infinite reverse; }
+    .welcome-screen { position: relative; z-index: 2; min-height: 220vh; }
+    .welcome-stage { position: sticky; top: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .welcome-card { position: relative; width: min(860px, 100%); min-height: min(76vh, 720px); padding: 44px 36px; display: grid; place-items: center; text-align: center; background: rgba(255, 248, 242, 0.62); border: 1px solid rgba(255,255,255,0.42); border-radius: 40px; backdrop-filter: blur(18px); box-shadow: var(--shadow); overflow: visible; isolation: isolate; }
+    body.theme-dark .welcome-card { background: rgba(31, 36, 41, 0.82); border-color: rgba(255,255,255,0.08); }
+    .welcome-center { position: relative; z-index: 2; display: grid; justify-items: center; width: min(100%, 560px); }
+    .welcome-title { margin: 0; display: grid; justify-items: center; gap: 10px; font-family: "Didot", "Bodoni 72", "Times New Roman", serif; line-height: 0.92; text-align: center; }
+    .welcome-static { display: block; font-size: clamp(44px, 7.4vw, 94px); }
+    .welcome-assembly { display: inline-grid; justify-items: center; gap: 6px; width: auto; }
+    .welcome-line { display: inline-flex; justify-content: center; align-items: baseline; gap: clamp(10px, 1.6vw, 18px); flex-wrap: nowrap; }
+    .welcome-piece {
+      display: inline-block;
+      transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+      opacity: var(--opacity, 0);
+      will-change: transform, opacity;
+      white-space: nowrap;
+    }
+    .welcome-piece-to {
+      --tx: 0px;
+      --ty: -52vh;
+      font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+      font-size: clamp(18px, 2vw, 24px);
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .welcome-piece-g,
+    .welcome-piece-l {
+      font-size: clamp(56px, 9vw, 112px);
+    }
+    .welcome-piece-g { --tx: -88vw; --ty: 0px; }
+    .welcome-piece-l { --tx: 88vw; --ty: 0px; }
+    .welcome-piece-studio {
+      --tx: 0px;
+      --ty: 58vh;
+      font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+      font-size: clamp(15px, 2vw, 24px);
+      font-weight: 700;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      padding-left: 0.34em;
+    }
+    .welcome-copy {
+      max-width: 32ch;
+      margin: 18px auto 0;
+      color: var(--muted);
+      line-height: 1.7;
+      opacity: var(--welcome-info-opacity, 0);
+      transform: translateY(calc((1 - var(--welcome-info-opacity, 0)) * 24px));
+      filter: none;
+      transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1), transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .welcome-scroll {
+      display: inline-flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 30px;
+      padding: 14px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(198, 93, 61, 0.24);
+      background: rgba(255,250,245,0.78);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 700;
+      box-shadow: 0 18px 32px rgba(30, 18, 12, 0.1);
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: none;
+      cursor: default;
+      filter: none;
+      transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1), transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.theme-dark .welcome-scroll { background: rgba(38, 44, 50, 0.92); border-color: rgba(255,255,255,0.08); }
+    .welcome-arrow { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); color: white; animation: welcomeBounce 1.8s ease-in-out infinite; }
+    .welcome-photo { position: absolute; z-index: 1; width: clamp(120px, 18vw, 190px); aspect-ratio: 3 / 4; border-radius: 28px; overflow: hidden; border: 1px solid rgba(255,255,255,0.36); box-shadow: 0 24px 44px rgba(30, 18, 12, 0.18); opacity: 0.9; }
+    .welcome-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .welcome-photo-left { left: 28px; top: 34px; transform: rotate(-6deg); }
+    .welcome-photo-right { right: 28px; bottom: 34px; transform: rotate(7deg); }
+    body.theme-dark .welcome-photo { border-color: rgba(255,255,255,0.08); box-shadow: 0 24px 44px rgba(0, 0, 0, 0.3); }
+    .welcome-reveal { opacity: 0; transform: translateY(42px); transition: opacity 700ms ease, transform 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .welcome-reveal.is-visible { opacity: 1; transform: translateY(0); }
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 24px 40px;
+      opacity: var(--shell-opacity, 0);
+      visibility: hidden;
+      transform: translateY(calc((1 - var(--shell-opacity, 0)) * 56px));
+      pointer-events: none;
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .app-shell.is-visible { visibility: visible; }
+    .app-shell.is-ready { pointer-events: auto; }
+    .topbar, .catalog-panel, .detail-panel, .cart-drawer, .editorial-card { background: rgba(255, 248, 242, 0.7); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.38); border-radius: var(--radius-xl); box-shadow: var(--shadow); }
+    body.theme-dark .topbar, body.theme-dark .catalog-panel, body.theme-dark .detail-panel, body.theme-dark .cart-drawer, body.theme-dark .editorial-card { background: rgba(31, 36, 41, 0.9); border-color: rgba(255, 255, 255, 0.08); }
+    .topbar { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; padding: 24px 28px; }
+    .brand-lockup { display: flex; gap: 18px; align-items: center; }
+    .brand-copy { display: grid; gap: 6px; padding-top: 2px; }
+    .brand-mark { position: relative; display: grid; align-content: center; width: 82px; min-width: 82px; height: 94px; padding: 12px 10px 10px; border-radius: 28px; background: linear-gradient(160deg, rgba(214, 117, 84, 0.98) 0%, rgba(124, 47, 25, 1) 100%); color: white; box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 22px 38px rgba(124, 47, 25, 0.26); overflow: hidden; }
+    .brand-mark::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(255,255,255,0.22); border-radius: 22px; pointer-events: none; }
+    .brand-mark::after { content: ""; position: absolute; top: -22px; right: -16px; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 72%); }
+    .brand-monogram { position: relative; z-index: 1; display: flex; justify-content: center; align-items: baseline; gap: 2px; font-family: "Didot", "Bodoni 72", "Times New Roman", serif; font-size: 34px; line-height: 0.9; letter-spacing: 0.02em; }
+    .brand-monogram span:last-child { transform: translateY(5px); font-size: 30px; }
+    .brand-signature { position: relative; z-index: 1; margin-top: 8px; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; opacity: 0.84; }
+    body.theme-dark .brand-mark { box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 24px 42px rgba(0, 0, 0, 0.34); }
+    .eyebrow, .brand, .summary-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+    h1, h2 { margin: 0; font-family: "Didot", "Bodoni 72", "Times New Roman", serif; font-weight: 600; }
+    h1 { font-size: clamp(32px, 4vw, 52px); max-width: 11ch; }
+    .subcopy, .description, .detail-empty p, .hero-text, .editorial-paragraph { margin: 12px 0 0; line-height: 1.7; color: var(--muted); }
+    .topbar-actions { display: flex; gap: 12px; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
+    .control-pill { display: inline-flex; gap: 10px; align-items: center; justify-content: center; min-height: 50px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; flex: 0 0 auto; }
+    .icon-pill { min-width: 50px; width: 50px; padding: 0; border-radius: 50%; }
+    .control-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; }
+    .control-label { font-weight: 600; }
+    .theme-switch { justify-content: space-between; min-width: 164px; }
+    .switch-ui { position: relative; width: 54px; height: 30px; border-radius: 999px; background: rgba(114, 101, 93, 0.22); transition: background 180ms ease; }
+    .switch-thumb { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff8f2; color: var(--accent-dark); box-shadow: 0 4px 12px rgba(22, 18, 18, 0.18); transition: transform 180ms ease, background 180ms ease, color 180ms ease; }
+    .theme-switch.is-active .switch-ui { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); }
+    .theme-switch.is-active .switch-thumb { transform: translateX(24px); background: #fff3eb; color: var(--accent-dark); }
+    body.theme-dark .switch-ui { background: rgba(255,255,255,0.18); }
+    body.theme-dark .switch-thumb { background: #f5efe9; }
+    #language-select { border: 0; background: transparent; color: var(--ink); outline: none; padding: 0; min-width: 92px; appearance: none; font-weight: 600; }
+    .hero-stage, .layout, .editorial-grid { display: grid; gap: 24px; margin-top: 24px; }
+    .hero-stage { grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr); }
+    .layout { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.9fr); align-items: start; }
+    .editorial-grid { grid-template-columns: 1.3fr 1fr 1fr; margin-top: 28px; }
+    .hero-copy, .hero-visual { position: relative; overflow: hidden; min-height: 380px; padding: 32px; border-radius: 36px; border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: var(--shadow); }
+    .hero-copy { background: radial-gradient(circle at top right, rgba(198, 93, 61, 0.14) 0%, rgba(198, 93, 61, 0) 38%), linear-gradient(180deg, rgba(255, 248, 242, 0.84) 0%, rgba(245, 235, 226, 0.92) 100%); }
+    .hero-visual { background: linear-gradient(180deg, #f4e9df 0%, #e7d9cd 100%); }
+    body.theme-dark .hero-copy { background: radial-gradient(circle at top right, rgba(212, 113, 79, 0.16) 0%, rgba(212, 113, 79, 0) 38%), linear-gradient(180deg, rgba(38, 43, 49, 0.96) 0%, rgba(28, 32, 37, 0.98) 100%); border-color: rgba(255, 255, 255, 0.08); }
+    body.theme-dark .hero-visual { background: linear-gradient(180deg, #2a3036 0%, #1e2328 100%); border-color: rgba(255, 255, 255, 0.08); }
+    .section-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-dark); }
+    body.theme-dark .section-kicker { color: #ffb599; }
+    .hero-headline { font-size: clamp(34px, 4vw, 58px); max-width: 11ch; line-height: 0.95; }
+    .hero-metrics { display: flex; gap: 14px; margin-top: 28px; }
+    .metric-card { min-width: 140px; padding: 18px; border-radius: 22px; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.5); }
+    body.theme-dark .metric-card { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.08); }
+    .metric-card strong { display: block; font-size: 34px; font-family: "Didot", "Bodoni 72", serif; }
+    .metric-card span { color: var(--muted); }
+    .hero-photo-frame { position: absolute; inset: 20px 72px 20px 20px; overflow: hidden; border-radius: 28px; isolation: isolate; }
+    .hero-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity 900ms ease, transform 6s ease; }
+    .hero-slide.is-visible { opacity: 1; transform: scale(1.08); }
+    .hero-progress { position: absolute; left: 22px; right: 22px; bottom: 18px; z-index: 2; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.28); overflow: hidden; }
+    .hero-progress-fill { display: block; width: 100%; height: 100%; transform-origin: left center; background: rgba(255,255,255,0.95); animation: heroProgress 5s linear infinite; }
+    .floating-note { position: absolute; right: 18px; bottom: 28px; width: 170px; padding: 16px; border-radius: 22px; background: rgba(255,248,242,0.86); backdrop-filter: blur(16px); }
+    body.theme-dark .floating-note { background: rgba(40,45,51,0.94); }
+    .note-label { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }
+    .catalog-panel, .detail-panel { padding: 28px; }
+    .catalog-panel { align-self: start; overflow: visible; }
+    .detail-panel { align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: hidden; }
+    .panel-title { font-size: clamp(28px, 3vw, 42px); color: var(--ink); }
+    .filter-block { display: grid; gap: 12px; margin: 18px 0 24px; }
+    .chip-row, .option-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    #search-input, .chip, .option-button, .qty-button, .primary-button, .ghost-button { border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+    #search-input { width: 100%; padding: 14px 18px; color: var(--ink); }
+    .chip, .option-button, .qty-button { padding: 10px 16px; color: var(--ink); font-weight: 600; cursor: pointer; }
+    .chip.active, .option-button.active, .qty-button:hover, .primary-button { color: white; border-color: var(--accent); background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); }
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+    .back-to-top { position: fixed; left: 24px; bottom: 24px; z-index: 30; display: inline-flex; gap: 10px; align-items: center; padding: 12px 18px; border: 1px solid rgba(198, 93, 61, 0.22); border-radius: 999px; background: rgba(255, 248, 242, 0.88); backdrop-filter: blur(14px); color: var(--ink); font-weight: 700; box-shadow: 0 18px 32px rgba(30, 18, 12, 0.12); cursor: pointer; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity 180ms ease, transform 180ms ease; }
+    .back-to-top.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .back-to-top strong { font-size: 16px; line-height: 1; }
+    body.theme-dark .back-to-top { background: rgba(31, 36, 41, 0.9); border-color: rgba(255,255,255,0.08); box-shadow: 0 18px 32px rgba(0, 0, 0, 0.26); }
+    .settings-drawer, .account-modal { position: fixed; z-index: 35; }
+    .settings-drawer.hidden, .account-modal.hidden, .overlay.hidden { display: none; }
+    .overlay { position: fixed; inset: 0; z-index: 34; background: rgba(18, 14, 12, 0.28); backdrop-filter: blur(6px); }
+    .settings-drawer { top: 88px; right: 24px; width: min(320px, calc(100vw - 32px)); padding: 18px; background: rgba(255, 248, 242, 0.92); border: 1px solid rgba(255,255,255,0.42); border-radius: 28px; box-shadow: var(--shadow); }
+    body.theme-dark .settings-drawer { background: rgba(31, 36, 41, 0.95); border-color: rgba(255,255,255,0.08); }
+    .settings-list { display: grid; gap: 10px; margin-top: 12px; }
+    .settings-item { width: 100%; display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+    .account-modal { inset: 0; display: grid; place-items: center; padding: 24px; }
+    .account-card { width: min(460px, 100%); padding: 24px; background: rgba(255, 248, 242, 0.96); border: 1px solid rgba(255,255,255,0.42); border-radius: 30px; box-shadow: var(--shadow); }
+    body.theme-dark .account-card { background: rgba(31, 36, 41, 0.98); border-color: rgba(255,255,255,0.08); }
+    .account-form { display: grid; gap: 12px; margin-top: 18px; }
+    .form-input { width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); }
+    .account-meta { margin-top: 12px; color: var(--muted); }
+    .product-card { display: grid; gap: 14px; padding: 18px 18px 20px; text-align: left; cursor: pointer; background: linear-gradient(180deg, rgba(255,248,242,0.86) 0%, rgba(241,231,222,0.92) 100%); border: 1px solid var(--line); border-radius: 30px; overflow: hidden; }
+    body.theme-dark .product-card { background: linear-gradient(180deg, rgba(43,49,55,0.96) 0%, rgba(30,35,40,0.98) 100%); }
+    .product-symbol { position: relative; min-height: 280px; border-radius: 24px; overflow: hidden; }
+    .product-symbol img, .detail-hero img, .editorial-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .symbol-glyph { position: absolute; right: 16px; bottom: 12px; z-index: 1; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: white; background: rgba(25,21,20,0.42); }
+    .card-category, .card-brand { margin: 0; font-size: 13px; font-weight: 700; color: #4f433d; text-transform: uppercase; letter-spacing: 0.12em; }
+    body.theme-dark .card-category, body.theme-dark .card-brand { color: #d6c2b7; }
+    .card-name, .editorial-title { margin: 4px 0; font-family: "Didot", "Bodoni 72", serif; }
+    .card-name { font-size: 28px; }
+    .editorial-title { font-size: 30px; }
+    .price { margin: 8px 0 0; font-family: "Didot", "Bodoni 72", serif; font-size: 30px; color: var(--ink); }
+    .detail-empty, .empty-products { display: grid; place-items: center; min-height: 220px; text-align: center; }
+    .detail-empty h2 { margin-bottom: 8px; }
+    .detail-empty p { margin-top: 0; }
+    .detail-content { display: grid; gap: 10px; padding-bottom: 6px; }
+    .detail-content.hidden, .cart-drawer.hidden { display: none; }
+    .detail-heading { display: grid; gap: 4px; }
+    #detail-name { margin: 0; font-size: clamp(28px, 3vw, 38px); line-height: 1.02; }
+    .detail-hero { position: relative; margin-bottom: 0; border-radius: 24px; overflow: hidden; background: linear-gradient(180deg, #fffdf9 0%, #f1eae2 100%); }
+    body.theme-dark .detail-hero { background: linear-gradient(180deg, #32383f 0%, #232930 100%); }
+    .symbol-wrap { position: relative; aspect-ratio: 16 / 10; min-height: 0; }
+    .symbol-badge { position: absolute; right: 14px; bottom: 12px; z-index: 1; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; color: white; background: rgba(25,21,20,0.34); backdrop-filter: blur(8px); }
+    .detail-topline { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+    #detail-price { margin-top: 0; font-size: 22px; }
+    #detail-description { margin-top: 0; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .detail-pill { padding: 8px 12px; border-radius: 999px; background: var(--chip); color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+    .selector-group { margin-top: 0; }
+    .selector-label { display: block; margin-bottom: 8px; font-weight: 600; }
+    .primary-button { width: 100%; margin-top: 2px; padding: 14px 18px; font-weight: 700; cursor: pointer; }
+    .editorial-card { position: relative; overflow: hidden; min-height: 320px; padding: 28px; }
+    .editorial-card-large { padding: 0; }
+    .editorial-media { height: 100%; }
+    .editorial-copy { position: absolute; left: 24px; right: 24px; bottom: 24px; padding: 22px; border-radius: 26px; background: rgba(255,248,242,0.78); backdrop-filter: blur(14px); }
+    body.theme-dark .editorial-copy { background: rgba(31,36,41,0.82); }
+    .cart-drawer { position: fixed; top: 24px; right: 24px; width: min(420px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 20px; overflow: auto; z-index: 20; }
+    .cart-header, .summary-row, .cart-line-top, .cart-line-bottom { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    .cart-items { display: grid; gap: 14px; margin: 18px 0; }
+    .cart-item { padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
+    .cart-variant, .cart-empty-copy { color: var(--muted); }
+    .qty-controls { display: flex; gap: 8px; align-items: center; }
+    .qty-button { min-width: 38px; min-height: 38px; }
+    .ghost-button { min-width: 42px; min-height: 42px; cursor: pointer; color: var(--ink); }
+    .cart-summary { display: grid; gap: 18px; }
+    .payment-block { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
+    .payment-options { display: grid; gap: 10px; }
+    .payment-option { display: flex; gap: 12px; align-items: center; width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; transition: border-color 160ms ease, background 160ms ease, transform 160ms ease; }
+    .payment-option:hover { transform: translateY(-1px); border-color: rgba(198, 93, 61, 0.34); }
+    .payment-option.active { border-color: var(--accent); background: linear-gradient(135deg, rgba(198, 93, 61, 0.14) 0%, rgba(124, 47, 25, 0.08) 100%); }
+    .payment-icon { display: grid; place-items: center; min-width: 42px; width: 42px; height: 42px; border-radius: 14px; background: rgba(198, 93, 61, 0.12); font-size: 20px; }
+    .payment-copy strong, .payment-copy span { display: block; }
+    .payment-copy span { margin-top: 3px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    #cart-count { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: white; background: var(--accent); font-size: 13px; font-weight: 700; }
+    @keyframes floatOrb { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 24px, 0); } }
+    @keyframes heroProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes welcomeBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+    @media (max-width: 960px) {
+      .hero-stage, .layout, .editorial-grid { grid-template-columns: 1fr; }
+      .welcome-card { min-height: 72vh; padding: 34px 22px; }
+      .welcome-center { width: min(100%, 420px); }
+      .welcome-photo { display: none; }
+      .topbar { flex-direction: column; }
+      .brand-lockup { flex-direction: column; align-items: flex-start; }
+      .brand-copy { gap: 8px; padding-top: 0; }
+      .brand-mark { width: 74px; min-width: 74px; height: 86px; }
+      .topbar-actions { width: 100%; gap: 8px; justify-content: space-between; flex-wrap: nowrap; }
+      .topbar-actions .control-pill { flex: 1 1 0; min-width: 0; padding: 12px 14px; }
+      .topbar-actions .icon-pill { flex: 0 0 50px; min-width: 50px; padding: 0; }
+      .topbar-actions .control-label, #language-select { overflow: hidden; text-overflow: ellipsis; }
+      .hero-photo-frame { position: relative; inset: 0; min-height: 420px; }
+      .cart-drawer { top: 12px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
+      .settings-drawer { top: auto; right: 12px; left: 12px; width: auto; bottom: 12px; }
+      .catalog-panel, .detail-panel { max-height: none; overflow: visible; }
+      .detail-panel { position: static; top: auto; }
+      .symbol-wrap { aspect-ratio: 4 / 3; }
+    }
+  </style>
+</head>
+<body>
+  <div class="background-orb orb-one"></div>
+  <div class="background-orb orb-two"></div>
+  <section class="welcome-screen">
+    <div class="welcome-stage">
+      <div class="welcome-card">
+        <div class="welcome-photo welcome-photo-left">
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80" alt="GL Studio look">
+        </div>
+        <div class="welcome-photo welcome-photo-right">
+          <img src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=80" alt="GL Studio editorial">
+        </div>
+        <div class="welcome-center">
+          <h1 class="welcome-title" aria-label="Welcome to GL Studio">
+            <span class="welcome-static">Welcome</span>
+            <span class="welcome-assembly">
+              <span class="welcome-line">
+                <span class="welcome-piece welcome-piece-to" data-piece="to">to</span>
+                <span class="welcome-piece welcome-piece-g" data-piece="g">G</span>
+                <span class="welcome-piece welcome-piece-l" data-piece="l">L</span>
+              </span>
+              <span class="welcome-piece welcome-piece-studio" data-piece="studio">Studio</span>
+            </span>
+          </h1>
+          <p class="welcome-copy">Scroll down to enter the studio and explore the collection, cart, and product detail experience.</p>
+          <a class="welcome-scroll" href="#home">
+            <span>Scroll down</span>
+            <span class="welcome-arrow">↓</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="home" class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-label="GL logo">
+          <span class="brand-monogram"><span>G</span><span>L</span></span>
+          <span class="brand-signature">Studio</span>
+        </span>
+        <div class="brand-copy">
+          <p class="eyebrow" data-i18n="heroEyebrow"></p>
+          <p class="subcopy" data-i18n="heroSubtitle"></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="theme-toggle" class="control-pill theme-switch" type="button" aria-pressed="false">
+          <span class="control-label" id="theme-toggle-label">Dark Mode</span>
+          <span class="switch-ui" aria-hidden="true"><span class="switch-thumb" id="theme-toggle-icon">🌙</span></span>
+        </button>
+        <label class="control-pill">
+          <span class="control-icon">🌐</span>
+          <select id="language-select" aria-label="Language">
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button id="account-toggle" class="control-pill icon-pill" type="button" aria-label="Account">
+          <span class="control-icon">👤</span>
+        </button>
+        <button id="menu-toggle" class="control-pill icon-pill" type="button" aria-label="Menu">
+          <span class="control-icon">☰</span>
+        </button>
+        <button id="cart-toggle" class="control-pill" type="button">
+          <span class="control-icon">👜</span>
+          <span class="control-label" data-i18n="cartTab"></span>
+          <span id="cart-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="hero-stage">
+      <div class="hero-copy">
+        <p class="section-kicker" data-i18n="storyKicker"></p>
+        <h2 class="hero-headline" data-i18n="storyTitle"></h2>
+        <p class="hero-text" data-i18n="storyText"></p>
+        <div class="hero-metrics">
+          <div class="metric-card"><strong id="metric-products">06</strong><span data-i18n="metricProducts"></span></div>
+          <div class="metric-card"><strong id="metric-categories">04</strong><span data-i18n="metricCategories"></span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-photo-frame">
+          <img id="hero-image-current" class="hero-slide is-visible" src="output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png" alt="Fashion editorial" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1200&q=80';">
+          <img id="hero-image-next" class="hero-slide" src="" alt="Fashion editorial">
+          <div class="hero-progress"><span class="hero-progress-fill"></span></div>
+        </div>
+        <div class="floating-note"><p class="note-label" data-i18n="noteLabel"></p><strong id="hero-note-value"></strong></div>
+      </div>
+    </section>
+
+    <main class="layout">
+      <section class="catalog-panel">
+        <p class="section-kicker" data-i18n="catalogKicker"></p>
+        <h2 class="panel-title" data-i18n="catalogTitle"></h2>
+        <div class="filter-block">
+          <input id="search-input" type="search" placeholder="">
+          <div id="category-filters" class="chip-row"></div>
+          <div id="price-filters" class="chip-row"></div>
+        </div>
+        <div id="product-grid" class="product-grid"></div>
+      </section>
+      <aside class="detail-panel">
+        <div id="detail-empty" class="detail-empty"><div><h2 data-i18n="detailEmptyTitle"></h2><p data-i18n="detailEmptyMessage"></p></div></div>
+        <div id="detail-content" class="detail-content hidden">
+          <div class="detail-heading">
+            <h2 id="detail-name"></h2>
+            <p id="detail-brand" class="brand"></p>
+          </div>
+          <div class="detail-hero"></div>
+          <div class="detail-topline"><span id="detail-category-pill" class="detail-pill"></span><p id="detail-price" class="price"></p></div>
+          <p id="detail-description" class="description"></p>
+          <div class="selector-group"><span class="selector-label" data-i18n="sizeLabel"></span><div id="size-options" class="option-grid"></div></div>
+          <div class="selector-group"><span class="selector-label" data-i18n="colorLabel"></span><div id="color-options" class="option-grid"></div></div>
+          <button id="add-to-cart" class="primary-button" type="button"></button>
+        </div>
+      </aside>
+    </main>
+
+    <section class="editorial-grid">
+      <article class="editorial-card editorial-card-large">
+        <div class="editorial-media"><img src="output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png" alt="Editorial fashion look" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1200&q=80';"></div>
+        <div class="editorial-copy"><p class="section-kicker" data-i18n="journalKicker"></p><h2 class="panel-title" data-i18n="journalTitle"></h2><p class="hero-text" data-i18n="journalText"></p></div>
+      </article>
+      <article class="editorial-card"><p class="section-kicker" data-i18n="atelierKicker"></p><h3 class="editorial-title" data-i18n="atelierTitle"></h3><p class="editorial-paragraph" data-i18n="atelierText"></p></article>
+      <article class="editorial-card"><p class="section-kicker" data-i18n="deliveryKicker"></p><h3 class="editorial-title" data-i18n="deliveryTitle"></h3><p class="editorial-paragraph" data-i18n="deliveryText"></p></article>
+    </section>
+  </div>
+
+  <div id="cart-drawer" class="cart-drawer hidden">
+    <div class="cart-header"><h2 data-i18n="cartTitle"></h2><button id="cart-close" class="ghost-button" type="button">×</button></div>
+    <div id="cart-items" class="cart-items"></div>
+    <div class="cart-summary">
+      <div class="payment-block">
+        <p class="summary-label" data-i18n="paymentLabel"></p>
+        <div id="payment-options" class="payment-options"></div>
+      </div>
+      <div>
+        <p class="summary-label" data-i18n="summaryLabel"></p>
+        <div class="summary-row"><span id="summary-items"></span><strong id="summary-total"></strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay hidden"></div>
+
+  <div id="settings-drawer" class="settings-drawer hidden">
+    <p class="summary-label">Settings</p>
+    <div class="settings-list">
+      <button id="settings-account" class="settings-item" type="button"><span>👤</span><span>Create account</span></button>
+      <button id="settings-theme" class="settings-item" type="button"><span>🌓</span><span>Toggle theme</span></button>
+      <button id="settings-cart" class="settings-item" type="button"><span>👜</span><span>Open cart</span></button>
+    </div>
+  </div>
+
+  <div id="account-modal" class="account-modal hidden">
+    <div class="account-card">
+      <div class="cart-header"><h2>Create account</h2><button id="account-close" class="ghost-button" type="button">×</button></div>
+      <form id="account-form" class="account-form">
+        <input id="account-username" class="form-input" type="text" placeholder="Username" required>
+        <input id="account-email" class="form-input" type="email" placeholder="Email" required>
+        <input id="account-password" class="form-input" type="password" placeholder="Password" required>
+        <button class="primary-button" type="submit">Create account</button>
+      </form>
+      <p id="account-meta" class="account-meta"></p>
+    </div>
+  </div>
+
+  <button id="back-to-top" class="back-to-top" type="button"><strong>↑</strong><span>Back to top</span></button>
+
+  <script>
+    const products = [
+      { id: "B06C24FB-6CB5-45E0-B6B6-7F6D69E0E531", name: "Silk Column Dress", brand: "Atelier Nord", price: 249, sizes: ["XS","S","M","L"], colors: ["Ivory","Black"], category: "dresses", symbol: "✦", image: "output/imagegen/001-editorial-ecommerce-image-of-the-gl-wear-product-silk-column.png", fallbackImage: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80", description: "A fluid evening silhouette with a clean neckline and soft drape." },
+      { id: "0BF70DBE-CBA8-4455-A52D-77CA87D160F3", name: "Relaxed Poplin Shirt", brand: "Form Studio", price: 89, sizes: ["S","M","L"], colors: ["White","Blue"], category: "tops", symbol: "◻", image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80", description: "Crisp poplin tailored with a relaxed shoulder for everyday layering." },
+      { id: "B22B5D32-8A18-4436-8FC7-F1BFD3F8430D", name: "Wool Belted Coat", brand: "Maison Civic", price: 329, sizes: ["S","M","L"], colors: ["Camel","Charcoal"], category: "outerwear", symbol: "⬒", image: "output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png", fallbackImage: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80", description: "Structured wool outerwear with a wrap front and pronounced lapel." },
+      { id: "3599F03E-A30F-4CB9-A98C-7069995C635E", name: "Pleated Wide Trousers", brand: "Line Form", price: 149, sizes: ["XS","S","M","L"], colors: ["Stone","Navy"], category: "trousers", symbol: "∥", image: "output/imagegen/004-editorial-ecommerce-image-of-the-gl-wear-product-pleated-wid.png", fallbackImage: "https://images.unsplash.com/photo-1506629905607-c68cc44a0c7a?auto=format&fit=crop&w=900&q=80", description: "High-rise tailored trousers with a wide leg and sharp pleat line." },
+      { id: "1CA30255-02F7-49A6-9619-705E134A2469", name: "Ribbed Knit Tank", brand: "Common Form", price: 59, sizes: ["XS","S","M"], colors: ["Sand","Olive"], category: "tops", symbol: "○", image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=900&q=80", description: "Soft rib knit with a close fit that works on its own or under layers." },
+      { id: "34424F31-9492-4A68-A0CB-7D585D91DD23", name: "Satin Slip Dress", brand: "Atelier Nord", price: 179, sizes: ["XS","S","M","L"], colors: ["Olive","Onyx"], category: "dresses", symbol: "✧", image: "output/imagegen/001-editorial-ecommerce-image-of-the-gl-wear-product-silk-column.png", fallbackImage: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=80", description: "Bias-cut satin dress designed for a luminous finish and effortless movement." },
+      { id: "0D2E0E57-1F10-4D49-88F8-2FA0BA868E21", name: "Double-Breasted Blazer", brand: "Maison Civic", price: 219, sizes: ["S","M","L"], colors: ["Taupe","Black"], category: "outerwear", symbol: "▣", image: "output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png", fallbackImage: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=900&q=80", description: "Tailored structure with a clean shoulder and a softly elongated silhouette." },
+      { id: "653C5D78-A0F7-4A0C-85DE-7DD84C31B5A0", name: "Merino Turtleneck", brand: "Common Form", price: 99, sizes: ["XS","S","M","L"], colors: ["Cream","Espresso"], category: "tops", symbol: "◐", image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=900&q=80", description: "Fine merino knit shaped for a close fit with a softly folded neck." },
+      { id: "40F01E4E-2245-4E2D-9C43-D2D50DE02D1B", name: "Wide Satin Trousers", brand: "Line Form", price: 169, sizes: ["XS","S","M","L"], colors: ["Pearl","Midnight"], category: "trousers", symbol: "⋮", image: "output/imagegen/004-editorial-ecommerce-image-of-the-gl-wear-product-pleated-wid.png", fallbackImage: "https://images.unsplash.com/photo-1551232864-3f0890e580d9?auto=format&fit=crop&w=900&q=80", description: "Fluid satin trousers with a long leg and subtle sheen for evening looks." },
+      { id: "914EF5C2-03B3-4C85-B63E-AF348E842C42", name: "Cotton Tank Dress", brand: "Atelier Nord", price: 129, sizes: ["XS","S","M","L"], colors: ["Chalk","Mocha"], category: "dresses", symbol: "△", image: "output/imagegen/001-editorial-ecommerce-image-of-the-gl-wear-product-silk-column.png", fallbackImage: "https://images.unsplash.com/photo-1495385794356-15371f348c31?auto=format&fit=crop&w=900&q=80", description: "Minimal tank dress in dense cotton jersey with a smooth straight fall." },
+      { id: "BF3C9AF8-5D68-4474-A63B-6A8D6E7E2C2C", name: "Cropped Utility Jacket", brand: "Form Studio", price: 189, sizes: ["S","M","L"], colors: ["Khaki","Ink"], category: "outerwear", symbol: "▤", image: "output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png", fallbackImage: "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=900&q=80", description: "A shorter utility layer with clean patch pockets and a crisp collar line." },
+      { id: "A91F3510-5AA0-42A0-9CDE-19884C79F2EC", name: "Silk Blend Blouse", brand: "Atelier Nord", price: 139, sizes: ["XS","S","M","L"], colors: ["Porcelain","Sage"], category: "tops", symbol: "◇", image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=900&q=80", description: "Soft sheen and a draped sleeve shape for an elegant day-to-evening layer." },
+      { id: "C2C4D934-BA0B-46FA-B16B-009E1590C1B9", name: "Tailored Crease Pants", brand: "Line Form", price: 159, sizes: ["XS","S","M","L"], colors: ["Graphite","Sand"], category: "trousers", symbol: "∣", image: "output/imagegen/004-editorial-ecommerce-image-of-the-gl-wear-product-pleated-wid.png", fallbackImage: "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=900&q=80", description: "Straight tailored trousers with a pressed front crease and refined waistband." },
+      { id: "65F7C786-01A3-4F42-89E6-D8A3A5C4194A", name: "Rib Column Dress", brand: "Common Form", price: 119, sizes: ["XS","S","M"], colors: ["Smoke","Olive"], category: "dresses", symbol: "◈", image: "output/imagegen/001-editorial-ecommerce-image-of-the-gl-wear-product-silk-column.png", fallbackImage: "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=900&q=80", description: "A narrow rib knit dress designed to skim the body with quiet structure." },
+      { id: "6EE120D7-607F-4D37-A149-D4E8D5F928D0", name: "Soft Wool Overshirt", brand: "Maison Civic", price: 199, sizes: ["S","M","L"], colors: ["Moss","Slate"], category: "outerwear", symbol: "▥", image: "output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png", fallbackImage: "https://images.unsplash.com/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=900&q=80", description: "A relaxed wool overshirt for layering across seasons with a clean finish." },
+      { id: "D6C260B3-05A4-4504-87B4-E6BC9C311191", name: "Sleeveless Poplin Top", brand: "Form Studio", price: 79, sizes: ["XS","S","M","L"], colors: ["White","Clay"], category: "tops", symbol: "◧", image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80", description: "A crisp sleeveless top with a clean neckline and easy volume through the body." }
+    ];
+    const heroSlides = [
+      { image: "output/imagegen/003-editorial-ecommerce-image-of-the-gl-wear-product-wool-belted.png", fallbackImage: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1200&q=80", note: "Spring 2026" },
+      { image: "output/imagegen/001-editorial-ecommerce-image-of-the-gl-wear-product-silk-column.png", fallbackImage: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=80", note: "Evening Edit" },
+      { image: "output/imagegen/002-editorial-ecommerce-image-of-the-gl-wear-product-relaxed-pop.png", fallbackImage: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1200&q=80", note: "Studio Lines" },
+      { image: "output/imagegen/004-editorial-ecommerce-image-of-the-gl-wear-product-pleated-wid.png", fallbackImage: "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1200&q=80", note: "Soft Tailoring" }
+    ];
+    const copy = {
+      de: {
+        heroEyebrow: "Neue Saison", heroTitle: "GL Wear Studio", heroSubtitle: "Teste den MVP direkt im Browser: suchen, filtern, Produkt wählen und in den Warenkorb legen.",
+        storyKicker: "Editorial Auswahl", storyTitle: "Ein neuer Look mit mehr Bühne für Bilder, Stimmung und Bewegung.", storyText: "Die Vorschau wirkt jetzt wie ein Fashion-Editorial statt wie ein Standard-Shop.",
+        metricProducts: "Looks im Feed", metricCategories: "Kategorien", noteLabel: "Kuratiert für", catalogKicker: "Shop Edit", catalogTitle: "Ausgewählte Pieces",
+        journalKicker: "Journal", journalTitle: "Längere Seite, damit der Look mehr Raum bekommt.", journalText: "Unter dem Shop liegen jetzt zusätzliche Editorial-Bereiche.",
+        atelierKicker: "Atelier", atelierTitle: "Ruhige Stoffe, klare Schnitte.", atelierText: "GL Wear Studio setzt auf weiche Layer, strukturierte Outerwear und reduzierte Silhouetten.",
+        deliveryKicker: "Service", deliveryTitle: "Einheitliche Controls im Header.", deliveryText: "Dark Mode, Sprache und Warenkorb nutzen jetzt dieselbe UI-Sprache.",
+        cartTab: "Warenkorb", detailEmptyTitle: "Wähle ein Produkt", detailEmptyMessage: "Klicke links auf eine Karte, um Details, Größe und Farbe zu testen.",
+        searchPlaceholder: "Teile oder Marken suchen", summaryLabel: "Zusammenfassung", paymentLabel: "Zahlungsmethode", cartTitle: "Warenkorb", sizeLabel: "Größe", colorLabel: "Farbe", addToCart: "In den Warenkorb",
+        emptyProducts: "Keine passenden Produkte gefunden.", emptyCart: "Dein Warenkorb ist leer.", category_all: "Alle", category_dresses: "Kleider", category_tops: "Tops", category_outerwear: "Jacken", category_trousers: "Hosen",
+        price_all: "Jeder Preis", price_under100: "Unter 100 €", price_under200: "Unter 200 €", price_above200: "200 €+",
+        payment_card_title: "Kreditkarte", payment_card_text: "Visa, Mastercard und Amex werden akzeptiert.",
+        payment_paypal_title: "PayPal", payment_paypal_text: "Schneller Checkout mit deinem PayPal-Konto.",
+        payment_invoice_title: "Kauf auf Rechnung", payment_invoice_text: "Bezahle nach Erhalt deiner Bestellung.",
+        cartItems: count => `${count} Artikel`, variant: (size, color) => `Größe ${size} · Farbe ${color}`
+      },
+      en: {
+        heroEyebrow: "New season", heroTitle: "GL Wear Studio", heroSubtitle: "Test the MVP in the browser: search, filter, inspect details, and add products to cart.",
+        storyKicker: "Editorial selection", storyTitle: "A new visual direction with more room for imagery, mood, and motion.", storyText: "The preview now feels closer to a fashion editorial than a standard storefront.",
+        metricProducts: "Looks in feed", metricCategories: "Categories", noteLabel: "Curated for", catalogKicker: "Shop edit", catalogTitle: "Selected pieces",
+        journalKicker: "Journal", journalTitle: "A longer page so the look has more room to breathe.", journalText: "There are now additional editorial sections below the shop.",
+        atelierKicker: "Atelier", atelierTitle: "Quiet fabrics, sharper lines.", atelierText: "GL Wear Studio leans into soft layers, structured outerwear, and reduced silhouettes.",
+        deliveryKicker: "Service", deliveryTitle: "Unified controls in the header.", deliveryText: "Dark mode, language, and cart now share the same UI language.",
+        cartTab: "Cart", detailEmptyTitle: "Choose a product", detailEmptyMessage: "Click a card on the left to test details, sizes, and colors.",
+        searchPlaceholder: "Search pieces or brands", summaryLabel: "Summary", paymentLabel: "Payment method", cartTitle: "Cart", sizeLabel: "Size", colorLabel: "Color", addToCart: "Add to cart",
+        emptyProducts: "No matching products found.", emptyCart: "Your cart is empty.", category_all: "All", category_dresses: "Dresses", category_tops: "Tops", category_outerwear: "Outerwear", category_trousers: "Trousers",
+        price_all: "Any price", price_under100: "Under €100", price_under200: "Under €200", price_above200: "€200+",
+        payment_card_title: "Credit card", payment_card_text: "Visa, Mastercard, and Amex are accepted.",
+        payment_paypal_title: "PayPal", payment_paypal_text: "Fast checkout with your PayPal account.",
+        payment_invoice_title: "Invoice", payment_invoice_text: "Pay after your order has been delivered.",
+        cartItems: count => `${count} items`, variant: (size, color) => `Size ${size} · Color ${color}`
+      }
+    };
+    const paymentMethods = [
+      { id: "card", icon: "💳" },
+      { id: "paypal", icon: "P" },
+      { id: "invoice", icon: "🧾" }
+    ];
+    const savedAccount = JSON.parse(localStorage.getItem("gl-account") || "null");
+    const state = { language: "de", theme: localStorage.getItem("gl-theme") === "dark" ? "dark" : "light", search: "", category: "all", price: "all", selectedProductId: products[0].id, selectedSize: products[0].sizes[0], selectedColor: products[0].colors[0], cart: [], paymentMethod: "card", heroSlideIndex: 0, welcomeCompleted: false, homeLocked: false, homeLockTop: 0, touchStartY: 0, settingsOpen: false, accountOpen: false, account: savedAccount };
+    const els = {
+      appShell: document.querySelector(".app-shell"), topbar: document.querySelector(".topbar"), productGrid: document.querySelector("#product-grid"), searchInput: document.querySelector("#search-input"), backToTop: document.querySelector("#back-to-top"), themeToggle: document.querySelector("#theme-toggle"), themeToggleIcon: document.querySelector("#theme-toggle-icon"), themeToggleLabel: document.querySelector("#theme-toggle-label"),
+      accountToggle: document.querySelector("#account-toggle"), menuToggle: document.querySelector("#menu-toggle"), overlay: document.querySelector("#overlay"), settingsDrawer: document.querySelector("#settings-drawer"), settingsAccount: document.querySelector("#settings-account"), settingsTheme: document.querySelector("#settings-theme"), settingsCart: document.querySelector("#settings-cart"),
+      accountModal: document.querySelector("#account-modal"), accountClose: document.querySelector("#account-close"), accountForm: document.querySelector("#account-form"), accountUsername: document.querySelector("#account-username"), accountEmail: document.querySelector("#account-email"), accountPassword: document.querySelector("#account-password"), accountMeta: document.querySelector("#account-meta"),
+      welcomeScreen: document.querySelector(".welcome-screen"), welcomeCard: document.querySelector(".welcome-card"), welcomeScroll: document.querySelector(".welcome-scroll"), welcomePieces: document.querySelectorAll(".welcome-piece"),
+      categoryFilters: document.querySelector("#category-filters"), priceFilters: document.querySelector("#price-filters"), languageSelect: document.querySelector("#language-select"), heroImageCurrent: document.querySelector("#hero-image-current"), heroImageNext: document.querySelector("#hero-image-next"), heroNoteValue: document.querySelector("#hero-note-value"), heroProgressFill: document.querySelector(".hero-progress-fill"),
+      detailEmpty: document.querySelector("#detail-empty"), detailContent: document.querySelector("#detail-content"), detailHero: document.querySelector(".detail-hero"), detailBrand: document.querySelector("#detail-brand"), detailCategoryPill: document.querySelector("#detail-category-pill"), detailPrice: document.querySelector("#detail-price"), detailDescription: document.querySelector("#detail-description"),
+      sizeOptions: document.querySelector("#size-options"), colorOptions: document.querySelector("#color-options"), addToCart: document.querySelector("#add-to-cart"), cartToggle: document.querySelector("#cart-toggle"), cartClose: document.querySelector("#cart-close"), cartDrawer: document.querySelector("#cart-drawer"), cartItems: document.querySelector("#cart-items"), cartCount: document.querySelector("#cart-count"), summaryItems: document.querySelector("#summary-items"), summaryTotal: document.querySelector("#summary-total"), paymentOptions: document.querySelector("#payment-options")
+    };
+    const priceFilters = ["all", "under100", "under200", "above200"];
+    const categories = ["all", "dresses", "tops", "outerwear", "trousers"];
+    function t(key) { return copy[state.language][key]; }
+    function noteText(note) { if (state.language === "de") { if (note === "Evening Edit") return "Abend Edit"; if (note === "Studio Lines") return "Studio Linien"; } return note; }
+    function formatPrice(value) { return new Intl.NumberFormat(state.language, { style: "currency", currency: "EUR" }).format(value); }
+    function applyTheme() {
+      const isDark = state.theme === "dark";
+      document.body.classList.toggle("theme-dark", isDark);
+      els.themeToggle.classList.toggle("is-active", isDark);
+      els.themeToggle.setAttribute("aria-pressed", String(isDark));
+      els.themeToggleIcon.textContent = isDark ? "☀️" : "🌙";
+      els.themeToggleLabel.textContent = isDark ? "Light Mode" : "Dark Mode";
+    }
+    function updateAccountUI() {
+      els.accountMeta.textContent = state.account ? `Created for ${state.account.username} · ${state.account.email}` : "Create a local profile with username, email, and password.";
+      els.accountToggle.querySelector(".control-icon").textContent = state.account ? "🙂" : "👤";
+    }
+    function syncPanels() {
+      els.settingsDrawer.classList.toggle("hidden", !state.settingsOpen);
+      els.accountModal.classList.toggle("hidden", !state.accountOpen);
+      els.overlay.classList.toggle("hidden", !(state.settingsOpen || state.accountOpen));
+    }
+    function openAccountModal() {
+      state.accountOpen = true;
+      state.settingsOpen = false;
+      syncPanels();
+    }
+    function closePanels() {
+      state.settingsOpen = false;
+      state.accountOpen = false;
+      syncPanels();
+    }
+    function selectedProduct() { return products.find(product => product.id === state.selectedProductId) || null; }
+    function filteredProducts() {
+      return products.filter(product => {
+        const matchesSearch = `${product.name} ${product.brand}`.toLowerCase().includes(state.search.toLowerCase());
+        const matchesCategory = state.category === "all" || product.category === state.category;
+        const matchesPrice = state.price === "all" || (state.price === "under100" && product.price < 100) || (state.price === "under200" && product.price < 200) || (state.price === "above200" && product.price >= 200);
+        return matchesSearch && matchesCategory && matchesPrice;
+      });
+    }
+    function renderFilters() {
+      els.categoryFilters.innerHTML = categories.map(category => `<button class="chip ${state.category === category ? "active" : ""}" data-category="${category}">${t(`category_${category}`)}</button>`).join("");
+      els.priceFilters.innerHTML = priceFilters.map(price => `<button class="chip ${state.price === price ? "active" : ""}" data-price="${price}">${t(`price_${price}`)}</button>`).join("");
+    }
+    function imageMarkup(src, alt, fallback, loading = "lazy") {
+      const fallbackAttr = fallback ? ` onerror="this.onerror=null;this.src='${fallback}'"` : "";
+      return `<img src="${src}" alt="${alt}" loading="${loading}"${fallbackAttr}>`;
+    }
+    function renderProducts() {
+      const items = filteredProducts();
+      if (!items.length) { els.productGrid.innerHTML = `<div class="empty-products">${t("emptyProducts")}</div>`; return; }
+      if (!items.some(item => item.id === state.selectedProductId)) { state.selectedProductId = items[0].id; state.selectedSize = items[0].sizes[0]; state.selectedColor = items[0].colors[0]; }
+      els.productGrid.innerHTML = items.map(product => `
+        <button class="product-card ${state.selectedProductId === product.id ? "active" : ""}" data-product-id="${product.id}">
+          <div class="product-symbol">${imageMarkup(product.image, product.name, product.fallbackImage)}<span class="symbol-glyph">${product.symbol}</span></div>
+          <div><p class="card-category">${t(`category_${product.category}`)}</p><p class="card-brand">${product.brand}</p><h3 class="card-name">${product.name}</h3><p class="price">${formatPrice(product.price)}</p></div>
+        </button>
+      `).join("");
+    }
+    function renderDetail() {
+      const product = selectedProduct();
+      if (!product) { els.detailEmpty.classList.remove("hidden"); els.detailContent.classList.add("hidden"); return; }
+      els.detailEmpty.classList.add("hidden"); els.detailContent.classList.remove("hidden");
+      els.detailHero.innerHTML = `<div class="symbol-wrap">${imageMarkup(product.image, product.name, product.fallbackImage, "eager")}<div class="symbol-badge">${product.symbol}</div></div>`;
+      els.detailBrand.textContent = product.brand.toUpperCase(); els.detailCategoryPill.textContent = t(`category_${product.category}`); els.detailPrice.textContent = formatPrice(product.price); els.detailDescription.textContent = product.description; els.addToCart.textContent = `${t("addToCart")} · ${formatPrice(product.price)}`;
+      els.sizeOptions.innerHTML = product.sizes.map(size => `<button class="option-button ${state.selectedSize === size ? "active" : ""}" data-size="${size}">${size}</button>`).join("");
+      els.colorOptions.innerHTML = product.colors.map(color => `<button class="option-button ${state.selectedColor === color ? "active" : ""}" data-color="${color}">${color}</button>`).join("");
+    }
+    function renderPaymentMethods() {
+      els.paymentOptions.innerHTML = paymentMethods.map(method => `
+        <button class="payment-option ${state.paymentMethod === method.id ? "active" : ""}" type="button" data-payment="${method.id}">
+          <span class="payment-icon">${method.icon}</span>
+          <span class="payment-copy">
+            <strong>${t(`payment_${method.id}_title`)}</strong>
+            <span>${t(`payment_${method.id}_text`)}</span>
+          </span>
+        </button>
+      `).join("");
+    }
+    function renderCart() {
+      const itemCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+      const total = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      els.cartCount.textContent = itemCount; els.summaryItems.textContent = t("cartItems")(itemCount); els.summaryTotal.textContent = formatPrice(total);
+      renderPaymentMethods();
+      if (!state.cart.length) { els.cartItems.innerHTML = `<p class="cart-empty-copy">${t("emptyCart")}</p>`; return; }
+      els.cartItems.innerHTML = state.cart.map(item => `
+        <article class="cart-item">
+          <div class="cart-line-top"><div><p class="brand">${item.brand}</p><strong>${item.name}</strong><p class="cart-variant">${t("variant")(item.size, item.color)}</p></div><strong>${formatPrice(item.price * item.quantity)}</strong></div>
+          <div class="cart-line-bottom"><div class="qty-controls"><button class="qty-button" data-decrease="${item.key}">−</button><span>${item.quantity}</span><button class="qty-button" data-increase="${item.key}">+</button></div><button class="ghost-button" data-remove="${item.key}">×</button></div>
+        </article>
+      `).join("");
+    }
+    function addToCart() {
+      const product = selectedProduct(); if (!product) return;
+      const key = `${product.id}:${state.selectedSize}:${state.selectedColor}`;
+      const existing = state.cart.find(item => item.key === key);
+      if (existing) existing.quantity += 1;
+      else state.cart.push({ key, brand: product.brand, name: product.name, size: state.selectedSize, color: state.selectedColor, price: product.price, quantity: 1 });
+      renderCart(); els.cartDrawer.classList.remove("hidden");
+    }
+    function restartHeroProgress() { els.heroProgressFill.style.animation = "none"; void els.heroProgressFill.offsetWidth; els.heroProgressFill.style.animation = ""; }
+    function applySlideImage(img, slide) {
+      img.onerror = slide.fallbackImage ? () => {
+        img.onerror = null;
+        img.src = slide.fallbackImage;
+      } : null;
+      img.src = slide.image;
+    }
+    function renderHeroSlide(index) { const slide = heroSlides[index]; applySlideImage(els.heroImageCurrent, slide); els.heroImageCurrent.classList.add("is-visible"); els.heroNoteValue.textContent = noteText(slide.note); restartHeroProgress(); }
+    function advanceHeroSlide() {
+      const nextIndex = (state.heroSlideIndex + 1) % heroSlides.length;
+      const nextSlide = heroSlides[nextIndex];
+      applySlideImage(els.heroImageNext, nextSlide); els.heroImageNext.classList.add("is-visible");
+      setTimeout(() => { applySlideImage(els.heroImageCurrent, nextSlide); els.heroImageCurrent.classList.add("is-visible"); els.heroImageNext.classList.remove("is-visible"); state.heroSlideIndex = nextIndex; els.heroNoteValue.textContent = noteText(nextSlide.note); restartHeroProgress(); }, 260);
+    }
+    function renderCopy() {
+      document.querySelectorAll("[data-i18n]").forEach(node => { node.textContent = t(node.dataset.i18n); });
+      applyTheme(); els.searchInput.placeholder = t("searchPlaceholder"); els.heroNoteValue.textContent = noteText(heroSlides[state.heroSlideIndex].note); renderFilters(); renderProducts(); renderDetail(); renderCart();
+    }
+    function closeCartOnOutsideClick(event) {
+      if (els.cartDrawer.classList.contains("hidden")) return;
+      if (event.target.closest("#cart-drawer") || event.target.closest("#cart-toggle")) return;
+      els.cartDrawer.classList.add("hidden");
+    }
+    function getHomeLockTop() {
+      return Math.max(0, Math.round(window.scrollY + els.topbar.getBoundingClientRect().top));
+    }
+    function clampHomeLock() {
+      if (state.homeLocked && window.scrollY < state.homeLockTop) {
+        window.scrollTo({ top: state.homeLockTop, left: 0, behavior: "auto" });
+      }
+    }
+    function isAtHomeLock() {
+      return state.homeLocked && window.scrollY <= state.homeLockTop + 2;
+    }
+    function shouldBlockUpScroll(deltaY) {
+      const approachRange = Math.min(Math.abs(deltaY), 120);
+      return state.homeLocked && deltaY < 0 && window.scrollY <= state.homeLockTop + approachRange + 36;
+    }
+    function toggleBackToTopVisibility() {
+      const topbarTop = els.topbar.getBoundingClientRect().top;
+      const reachedHomeBlock = topbarTop <= 0;
+      if (state.welcomeCompleted && reachedHomeBlock && !state.homeLocked) {
+        state.homeLocked = true;
+        state.homeLockTop = getHomeLockTop();
+      }
+      if (state.homeLocked && window.scrollY < state.homeLockTop - 2) clampHomeLock();
+      els.backToTop.classList.toggle("visible", state.homeLocked || reachedHomeBlock);
+    }
+    function completeWelcomeSequence() {
+      state.welcomeCompleted = true;
+      els.welcomePieces.forEach(piece => {
+        piece.style.setProperty("--tx", "0px");
+        piece.style.setProperty("--ty", "0px");
+        piece.style.setProperty("--opacity", "1");
+      });
+      els.welcomeCard.style.setProperty("--welcome-info-opacity", "1");
+      els.appShell.style.setProperty("--shell-opacity", "1");
+      els.appShell.classList.add("is-visible", "is-ready");
+    }
+    function updateWelcomeSequence() {
+      if (state.welcomeCompleted) return;
+      const sectionOffset = Math.max(0, -els.welcomeScreen.getBoundingClientRect().top);
+      const revealDistance = Math.max(els.welcomeScreen.offsetHeight * 0.78, 460);
+      const progress = Math.max(0, Math.min(1, sectionOffset / revealDistance));
+      const entrance = {
+        to: { x: 0, y: -window.innerHeight * 0.52, from: 0.08, to: 0.26, opacity: 1 },
+        g: { x: -window.innerWidth * 0.88, y: 0, from: 0.22, to: 0.48, opacity: 1 },
+        l: { x: window.innerWidth * 0.88, y: 0, from: 0.22, to: 0.48, opacity: 1 },
+        studio: { x: 0, y: window.innerHeight * 0.62, from: 0.42, to: 0.66, opacity: 1 }
+      };
+      els.welcomePieces.forEach(piece => {
+        const config = entrance[piece.dataset.piece];
+        const localProgress = Math.max(0, Math.min(1, (progress - config.from) / (config.to - config.from)));
+        const tx = config.x * (1 - localProgress);
+        const ty = config.y * (1 - localProgress);
+        const opacity = localProgress * config.opacity;
+        piece.style.setProperty("--tx", `${tx.toFixed(1)}px`);
+        piece.style.setProperty("--ty", `${ty.toFixed(1)}px`);
+        piece.style.setProperty("--opacity", opacity.toFixed(3));
+      });
+      const infoOpacity = Math.max(0, Math.min(1, (progress - 0.56) / 0.18));
+      els.welcomeCard.style.setProperty("--welcome-info-opacity", infoOpacity.toFixed(3));
+      const shellOpacity = Math.max(0, Math.min(1, (progress - 0.84) / 0.12));
+      els.appShell.style.setProperty("--shell-opacity", shellOpacity.toFixed(3));
+      els.appShell.classList.toggle("is-visible", shellOpacity > 0.01);
+      els.appShell.classList.toggle("is-ready", shellOpacity > 0.96);
+      if (progress >= 0.985) completeWelcomeSequence();
+    }
+    function bindEvents() {
+      els.themeToggle.addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; localStorage.setItem("gl-theme", state.theme); applyTheme(); });
+      els.languageSelect.addEventListener("change", event => { state.language = event.target.value; renderCopy(); });
+      els.searchInput.addEventListener("input", event => { state.search = event.target.value; renderProducts(); renderDetail(); });
+      els.categoryFilters.addEventListener("click", event => { const button = event.target.closest("[data-category]"); if (!button) return; state.category = button.dataset.category; renderFilters(); renderProducts(); renderDetail(); });
+      els.priceFilters.addEventListener("click", event => { const button = event.target.closest("[data-price]"); if (!button) return; state.price = button.dataset.price; renderFilters(); renderProducts(); renderDetail(); });
+      els.productGrid.addEventListener("click", event => { const button = event.target.closest("[data-product-id]"); if (!button) return; const product = products.find(item => item.id === button.dataset.productId); state.selectedProductId = product.id; state.selectedSize = product.sizes[0]; state.selectedColor = product.colors[0]; renderProducts(); renderDetail(); });
+      els.sizeOptions.addEventListener("click", event => { const button = event.target.closest("[data-size]"); if (!button) return; state.selectedSize = button.dataset.size; renderDetail(); });
+      els.colorOptions.addEventListener("click", event => { const button = event.target.closest("[data-color]"); if (!button) return; state.selectedColor = button.dataset.color; renderDetail(); });
+      els.addToCart.addEventListener("click", addToCart);
+      els.backToTop.addEventListener("click", () => window.scrollTo({ top: state.homeLocked ? state.homeLockTop : getHomeLockTop(), behavior: "smooth" }));
+      els.accountToggle.addEventListener("click", openAccountModal);
+      els.menuToggle.addEventListener("click", () => { state.settingsOpen = !state.settingsOpen; state.accountOpen = false; syncPanels(); });
+      els.cartToggle.addEventListener("click", () => els.cartDrawer.classList.remove("hidden"));
+      els.cartClose.addEventListener("click", () => els.cartDrawer.classList.add("hidden"));
+      els.settingsAccount.addEventListener("click", openAccountModal);
+      els.settingsTheme.addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; localStorage.setItem("gl-theme", state.theme); applyTheme(); });
+      els.settingsCart.addEventListener("click", () => { els.cartDrawer.classList.remove("hidden"); closePanels(); });
+      els.accountClose.addEventListener("click", closePanels);
+      els.overlay.addEventListener("click", closePanels);
+      els.accountForm.addEventListener("submit", event => {
+        event.preventDefault();
+        state.account = { username: els.accountUsername.value.trim(), email: els.accountEmail.value.trim() };
+        localStorage.setItem("gl-account", JSON.stringify(state.account));
+        updateAccountUI();
+        closePanels();
+      });
+      els.cartDrawer.addEventListener("click", event => event.stopPropagation());
+      els.paymentOptions.addEventListener("click", event => {
+        const button = event.target.closest("[data-payment]");
+        if (!button) return;
+        state.paymentMethod = button.dataset.payment;
+        renderPaymentMethods();
+      });
+      els.cartItems.addEventListener("click", event => {
+        event.stopPropagation();
+        const increase = event.target.closest("[data-increase]");
+        const decrease = event.target.closest("[data-decrease]");
+        const remove = event.target.closest("[data-remove]");
+        if (increase) { const item = state.cart.find(entry => entry.key === increase.dataset.increase); if (item) item.quantity += 1; }
+        if (decrease) { const item = state.cart.find(entry => entry.key === decrease.dataset.decrease); if (item) item.quantity -= 1; state.cart = state.cart.filter(entry => entry.quantity > 0); }
+        if (remove) state.cart = state.cart.filter(entry => entry.key !== remove.dataset.remove);
+        renderCart();
+      });
+      window.addEventListener("wheel", event => {
+        if (!shouldBlockUpScroll(event.deltaY)) return;
+        event.preventDefault();
+        clampHomeLock();
+      }, { passive: false });
+      window.addEventListener("touchstart", event => {
+        state.touchStartY = event.touches[0]?.clientY ?? 0;
+      }, { passive: true });
+      window.addEventListener("touchmove", event => {
+        const currentY = event.touches[0]?.clientY ?? state.touchStartY;
+        const deltaY = currentY - state.touchStartY;
+        if (shouldBlockUpScroll(-deltaY)) {
+          event.preventDefault();
+          clampHomeLock();
+          state.touchStartY = currentY;
+          return;
+        }
+        state.touchStartY = currentY;
+      }, { passive: false });
+      window.addEventListener("touchend", () => {
+        state.touchStartY = 0;
+      }, { passive: true });
+      window.addEventListener("keydown", event => {
+        const blocksUp = event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Home" || (event.key === " " && event.shiftKey);
+        if (blocksUp && isAtHomeLock()) event.preventDefault();
+      });
+      document.addEventListener("click", closeCartOnOutsideClick);
+      window.addEventListener("scroll", toggleBackToTopVisibility, { passive: true });
+      window.addEventListener("scroll", updateWelcomeSequence, { passive: true });
+      window.addEventListener("resize", updateWelcomeSequence);
+    }
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    window.addEventListener("load", () => {
+      state.welcomeCompleted = false;
+      state.homeLocked = false;
+      state.homeLockTop = 0;
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      updateWelcomeSequence();
+      toggleBackToTopVisibility();
+    });
+    window.addEventListener("pageshow", () => {
+      state.welcomeCompleted = false;
+      state.homeLocked = false;
+      state.homeLockTop = 0;
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      updateWelcomeSequence();
+      toggleBackToTopVisibility();
+    });
+    document.querySelector("#metric-products").textContent = String(products.length).padStart(2, "0");
+    document.querySelector("#metric-categories").textContent = String(categories.length - 1).padStart(2, "0");
+    bindEvents(); updateAccountUI(); syncPanels(); renderHeroSlide(state.heroSlideIndex); setInterval(advanceHeroSlide, 5000); renderCopy(); toggleBackToTopVisibility(); updateWelcomeSequence();
+  </script>
+</body>
+</html>
